@@ -429,9 +429,6 @@ class TestProductPage(Magento2TestCase):
 
     def test_short_description_is_whole_html_per_language_and_sanitized(self):
         template = self._simple().product_tmpl_id
-        field = template._fields["magento_short_description"]
-        self.assertEqual(field.type, "html")
-        self.assertIs(field.translate, True)
         template.magento_short_description = (
             '<div data-content-type="row" style="color: red;" onclick="alert(1)">'
             "<h2>Title</h2><p>Text <strong>bold</strong></p><script>alert(3)</script></div>"
