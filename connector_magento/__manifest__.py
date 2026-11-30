@@ -4,7 +4,7 @@
 
 {
     "name": "Magento Connector",
-    "version": "18.0.1.8.6",
+    "version": "18.0.1.8.7",
     "category": "Connector",
     "depends": [
         "account",

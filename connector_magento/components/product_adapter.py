@@ -47,14 +47,21 @@ class MagentoProductAdapter(Component):
     def get_media(self, external_id):
         """Get media gallery entries for a product
 
-        Retrieves the list of media entries (images) for a product.
-        API: GET /V1/products/{sku}/media
+        Read from the product itself (GET /V1/products/{sku}, only its
+        gallery), not from its media list (GET /V1/products/{sku}/media): the
+        media list opens every file and fails whole when one of them is
+        missing on the disk of the shop, while the product does not open them.
 
         :param external_id: Product SKU
         :return: List of media gallery entry dicts with 'id', 'file', 'types', etc.
         """
-        media_entries = self._call(
-            "products/%s/media" % self.escape(external_id), None, storeview=ADMIN_STORE
+        product = self._call(
+            "products/%s" % self.escape(external_id),
+            {"fields": "media_gallery_entries"},
+            storeview=ADMIN_STORE,
+        )
+        media_entries = (
+            product.get("media_gallery_entries") if isinstance(product, dict) else None
         )
         return media_entries if isinstance(media_entries, list) else []
 

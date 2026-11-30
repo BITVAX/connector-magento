@@ -583,8 +583,12 @@ def build_export_product_update_interactions():
             interaction(uri, json.dumps(data, separators=(",", ":")), method)
         )
 
-    # DELETE images before update
-    add(f"{BASE}/rest/V1/products/TEST-EXPORT-UPDATE/media", [], "GET")
+    # Gallery of the product, read to delete its images before update
+    add(
+        f"{BASE}/rest/V1/products/TEST-EXPORT-UPDATE?fields=media_gallery_entries",
+        {"media_gallery_entries": []},
+        "GET",
+    )
 
     # PUT /products/{sku} — update product
     updated_product = {

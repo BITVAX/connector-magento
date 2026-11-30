@@ -589,7 +589,7 @@ class TestProductPage(Magento2TestCase):
             exporter = work.component(usage="record.exporter")
             exporter.binding = binding
             exporter.external_id = binding.external_id
-            media = [{"id": 5, "file": "/a/a.jpg"}]
+            media = {"media_gallery_entries": [{"id": 5, "file": "/a/a.jpg"}]}
             with mock.patch.object(
                 MagentoCRUDAdapter, "_call", return_value=media
             ) as call:
@@ -607,6 +607,42 @@ class TestProductPage(Magento2TestCase):
                 if c.kwargs.get("http_method") == "delete"
             ]
             self.assertEqual(deletes, ["products/ZZ-JACKET/media/5"])
+
+    def test_old_images_are_read_from_the_product_not_from_its_media_list(self):
+        """The images to delete before the new gallery goes come from the
+        product itself. Its media list (products/{sku}/media) opens every file
+        and fails whole when one is missing on the disk of the shop; the
+        product does not open them (#4062)."""
+        binding = self._bind(self._simple(), external_id="ZZ-JACKET")
+
+        def magento(path, arguments=None, http_method=None, storeview=None):
+            if http_method == "delete":
+                return True
+            if path == "products/ZZ-JACKET/media":
+                raise Exception("The content of the file cannot be read")
+            if path == "products/ZZ-JACKET":
+                return {
+                    "sku": "ZZ-JACKET",
+                    "media_gallery_entries": [{"id": 5, "file": "/a/a.jpg"}],
+                }
+            raise AssertionError("Unexpected call to %s" % path)
+
+        with self.backend.work_on("magento.product.product") as work:
+            exporter = work.component(usage="record.exporter")
+            exporter.binding = binding
+            exporter.external_id = binding.external_id
+            with mock.patch.object(
+                MagentoCRUDAdapter, "_call", side_effect=magento
+            ) as call:
+                exporter._clear_existing_images_before_update(
+                    {"media_gallery_entries": []}
+                )
+        deletes = [
+            c.args[0]
+            for c in call.call_args_list
+            if c.kwargs.get("http_method") == "delete"
+        ]
+        self.assertEqual(deletes, ["products/ZZ-JACKET/media/5"])
 
     def test_main_image_name_goes_to_every_label(self):
         values = add_image_labels(
@@ -646,7 +682,9 @@ class TestProductPage(Magento2TestCase):
                     adapter.write("ZZ-SKU", {"sku": "ZZ-SKU"})
                 self.assertEqual(call.call_args.kwargs["storeview"], "all", model)
                 with mock.patch.object(
-                    MagentoCRUDAdapter, "_call", return_value=[{"id": 3}]
+                    MagentoCRUDAdapter,
+                    "_call",
+                    return_value={"media_gallery_entries": [{"id": 3}]},
                 ) as call:
                     self.assertEqual(adapter.get_media("ZZ-SKU"), [{"id": 3}])
                     self.assertTrue(adapter.delete_product_image("ZZ-SKU", 3))
@@ -717,8 +755,11 @@ class TestProductPage(Magento2TestCase):
             exporter = work.component(usage="record.exporter")
             exporter.binding = binding
             exporter.external_id = binding.external_id
+            # The gallery is read from the product itself.
             with mock.patch.object(
-                MagentoCRUDAdapter, "_call", return_value=media or []
+                MagentoCRUDAdapter,
+                "_call",
+                return_value={"media_gallery_entries": media or []},
             ) as call:
                 exporter._export_translations()
         return [c for c in call.call_args_list if c.kwargs.get("http_method") == "put"]

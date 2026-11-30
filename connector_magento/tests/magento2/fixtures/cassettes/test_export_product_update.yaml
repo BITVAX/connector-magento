@@ -8,9 +8,9 @@ interactions:
         Content-Type: ["application/json"]
         User-Agent: ["python-requests/2.25.1"]
       method: GET
-      uri: http://magento/index.php/rest/all/V1/products/TEST-EXPORT-UPDATE/media
+      uri: http://magento/index.php/rest/all/V1/products/TEST-EXPORT-UPDATE?fields=media_gallery_entries
     response:
-      body: {string: "[]"}
+      body: {string: '{"media_gallery_entries":[]}'}
       headers:
         Content-Type: ["application/json; charset=utf-8"]
       status: {code: 200, message: OK}
@@ -22,9 +22,9 @@ interactions:
         Content-Type: ["application/json"]
         User-Agent: ["python-requests/2.25.1"]
       method: GET
-      uri: http://magento/index.php/rest/all/V1/products/TEST-EXPORT-UPDATE/media
+      uri: http://magento/index.php/rest/all/V1/products/TEST-EXPORT-UPDATE?fields=media_gallery_entries
     response:
-      body: {string: "[]"}
+      body: {string: '{"media_gallery_entries":[]}'}
       headers:
         Content-Type: ["application/json; charset=utf-8"]
       status: {code: 200, message: OK}
