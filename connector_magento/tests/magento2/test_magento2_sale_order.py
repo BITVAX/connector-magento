@@ -4,9 +4,11 @@
 
 import unittest
 from collections import namedtuple
+from unittest import mock
 
 from odoo.tests import tagged
 
+from ...components.backend_adapter import Magento2Client
 from .common import Magento2SyncTestCase, recorder
 
 ExpectedOrderLine = namedtuple(
@@ -260,6 +262,43 @@ class TestSaleOrder(Magento2SyncTestCase):
                 cassette.requests[2].uri,
                 "http://magento/index.php/rest/V1/orders/12/comments",
             )
+
+    def test_export_state_addresses_the_order_by_its_entity_id(self):
+        """The state change reaches the Magento 2 order by its entity_id
+
+        The binding keeps the increment_id, the number people see, as its
+        external_id, and the entity_id in magento_order_id. The REST API reads
+        and updates an order by its entity_id: asked with the increment_id it
+        answers that the order does not exist, or reaches another order.
+        """
+        binding = self._import_sale_order("12")
+        self.assertEqual(binding.external_id, "000000015")
+        self.assertEqual(binding.magento_order_id, 12)
+        with self.mock_with_delay():
+            binding.odoo_id._action_cancel()
+
+        calls = []
+
+        def shop(client, resource_path, arguments, http_method=None, storeview=None):
+            calls.append((resource_path, arguments))
+            if resource_path == "orders/12":
+                return {
+                    "entity_id": 12,
+                    "increment_id": "000000015",
+                    "state": "processing",
+                    "status": "processing",
+                }
+            if resource_path in ("orders", "orders/12/comments"):
+                return {}
+            raise AssertionError("unexpected call to Magento: %s" % resource_path)
+
+        with mock.patch.object(Magento2Client, "call", autospec=True, side_effect=shop):
+            binding.export_state_change(allowed_states=["cancel"])
+
+        self.assertEqual(
+            [path for path, __ in calls], ["orders/12", "orders", "orders/12/comments"]
+        )
+        self.assertEqual(calls[1][1]["entity"]["entity_id"], 12)
 
     @unittest.skip("Order cancel workflow not used in production")
     def test_copy_quotation_delay_export_state(self):

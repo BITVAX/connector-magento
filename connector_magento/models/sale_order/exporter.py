@@ -53,7 +53,13 @@ class StateExporter(Component):
         if not external_id:
             return _("Sale is not linked with a Magento sales order")
         magento_state = self.ORDER_STATUS_MAPPING[state]
-        record = self.backend_adapter.read(external_id)
+        if self.collection.version == "2.0":
+            # The REST API addresses an order by its entity_id; external_id
+            # is the increment_id, the number people see
+            order_id = binding.magento_order_id or external_id
+        else:
+            order_id = external_id
+        record = self.backend_adapter.read(order_id)
         # Magento2: sometimes only 'state' is present
         if (record.get("status") or record["state"]) == magento_state:
             return _("Magento sales order is already in state %s") % magento_state
@@ -62,7 +68,7 @@ class StateExporter(Component):
                 "orders",
                 {
                     "entity": {
-                        "entity_id": external_id,
+                        "entity_id": order_id,
                         "state": magento_state,
                         "status": magento_state,
                     },
@@ -71,7 +77,7 @@ class StateExporter(Component):
             )
             to_notify = comment and notify
             self.backend_adapter._call(
-                "orders/%s/comments" % external_id,
+                "orders/%s/comments" % order_id,
                 {
                     "statusHistory": {
                         "comment": comment or magento_state,
